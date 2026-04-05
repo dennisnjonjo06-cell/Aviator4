@@ -1,0 +1,185 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Advanced Crash Game</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:#0a0f1f;color:#e5e7eb}
+header{text-align:center;padding:12px;color:#22c55e;font-size:20px}
+.container{display:flex;flex-direction:column;align-items:center;gap:10px}
+.card{background:#111827;padding:12px;border-radius:12px;width:95%;max-width:540px}
+canvas{width:100%}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+input,select,button{padding:8px;border-radius:6px;border:none}
+button{background:#22c55e;color:#000;font-weight:bold;cursor:pointer}
+button:hover{background:#16a34a}
+.log{height:90px;overflow-y:auto;background:#020617;padding:6px;font-size:12px;border-radius:6px}
+.players{max-height:120px;overflow-y:auto;font-size:12px}
+</style>
+</head>
+<body><header>ADVANCED CRASH SYSTEM</header><div class="container"><div class="card">
+Multiplier: <span id="multiplier">1.00x</span><br/>
+Balance: KSh <span id="balance">1000</span>
+</div><div class="card">
+<canvas id="canvas" height="200"></canvas>
+</div><div class="card controls">
+<div>
+Bet:<br/>
+<input type="number" id="bet" value="10" min="10" />
+</div>
+<div>
+Cashout Target:<br/>
+<input type="number" id="target" value="2" step="0.1" />
+</div>
+<div>
+Auto Cashout:<br/>
+<input type="checkbox" id="auto" />
+</div>
+<div>
+Strategy:<br/>
+<select id="strategy">
+<option>Balanced</option>
+<option>Conservative</option>
+<option>Aggressive</option>
+</select>
+</div>
+</div><div class="card">
+<button onclick="placeBet()">Place Bet</button>
+<button onclick="cashOut()">Cash Out</button>
+<button onclick="simulateRound()">Simulate Server Round</button>
+</div><div class="card">
+<h4>Status</h4>
+<div id="status">Idle</div>
+</div><div class="card">
+<h4>Provably Fair Seed (Simulated)</h4>
+<code id="seed"></code>
+</div><div class="card">
+<h4>Players (Multiplayer Simulation)</h4>
+<div class="players" id="players"></div>
+</div><div class="card">
+<h4>Log</h4>
+<div class="log" id="log"></div>
+</div></div><script>
+let multiplier=1,running=false,crash=0,bet=0,balance=1000;
+let cashed=false,players=[];
+
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+canvas.width=canvas.offsetWidth;
+canvas.height=200;
+
+function log(msg){
+  document.getElementById("log").innerHTML+=msg+"<br>";
+}
+
+// Provably fair style random using seed
+function generateCrash(seed){
+  let hash=0;
+  for(let i=0;i<seed.length;i++){
+    hash = (hash<<5) - hash + seed.charCodeAt(i);
+    hash |= 0;
+  }
+  let r=Math.abs(hash % 10000)/10000;
+  return Math.max(1, 1/(1-r));
+}
+
+function simulateRound(){
+  let seed=Math.random().toString(36).substring(2);
+  document.getElementById("seed").innerText=seed;
+  crash=generateCrash(seed);
+  startRound();
+}
+
+function startRound(){
+  if(running) return;
+
+  multiplier=1;
+  running=true;
+  cashed=false;
+  document.getElementById("status").innerText="Running";
+
+  // simulate multiplayer players
+  players=[
+    {name:"Player1",cash:1.5},
+    {name:"Player2",cash:2.2},
+    {name:"Player3",cash:3.0}
+  ];
+
+  updatePlayers();
+  animate();
+}
+
+function placeBet(){
+  bet=parseFloat(document.getElementById("bet").value);
+  if(isNaN(bet)||bet<10){alert("Min bet 10");return;}
+  if(bet>balance){alert("Insufficient balance");return;}
+  balance-=bet;
+  updateUI();
+  log("Bet placed: "+bet);
+}
+
+function cashOut(){
+  if(!running||cashed) return;
+  cashed=true;
+  let payout=bet*multiplier;
+  balance+=payout;
+  document.getElementById("status").innerText="Cashed at "+multiplier.toFixed(2)+"x";
+  updateUI();
+}
+
+function animate(){
+  if(!running) return;
+
+  multiplier += 0.002 + multiplier*0.0012;
+  document.getElementById("multiplier").innerText=multiplier.toFixed(2)+"x";
+
+  draw();
+
+  // Auto cashout
+  let target=parseFloat(document.getElementById("target").value);
+  let auto=document.getElementById("auto").checked;
+
+  if(auto && !cashed && multiplier>=target){
+    cashOut();
+  }
+
+  // Simulated multiplayer cashouts
+  players.forEach(p=>{
+    if(!p.cashed && multiplier>=p.cash){
+      p.cashed=true;
+    }
+  });
+  updatePlayers();
+
+  if(multiplier>=crash){
+    running=false;
+    document.getElementById("status").innerText="Crashed at "+crash.toFixed(2)+"x";
+    return;
+  }
+
+  requestAnimationFrame(animate);
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.beginPath();
+  let x=(multiplier*25)%canvas.width;
+  let y=canvas.height/2;
+  ctx.arc(x,y,6,0,Math.PI*2);
+  ctx.fillStyle="#22c55e";
+  ctx.fill();
+}
+
+function updateUI(){
+  document.getElementById("balance").innerText=balance.toFixed(2);
+}
+
+function updatePlayers(){
+  let html="";
+  players.forEach(p=>{
+    html+=p.name+" - cashout @ "+p.cash+"x"+(p.cashed?" (cashed)":"")+"<br>";
+  });
+  document.getElementById("players").innerHTML=html;
+}
+</script></body>
+        </html>
